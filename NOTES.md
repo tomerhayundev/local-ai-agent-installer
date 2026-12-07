@@ -1,28 +1,26 @@
 ### לבעלים
 
-- שינוי פנימי, בלי שינוי בדף או בצ'אט: המחשב יודע להקים שירות אחד שכל הסוכנים בו משתמשים בו.
+- שינוי פנימי, בלי שינוי בדף או בצ'אט: נוסף למחשב ספר החשבונות של משק הבית, ואף יכולת עוד לא משתמשת בו.
 - הטלפון, התזכורות והמייל עובדים כמו קודם.
 
 ### Technical
 
-Expenses stage 1 (design `docs/superpowers/specs/2026-12-07-expenses-design.md`, part 1): a capability's `service:` is
-a list, and a service may be `scope: computer` (with `network: shared`, `image: release` or a pinned image, a `command`
-and a `data` folder): one for the computer, made by the first install that declares it, followed to the keeper's
-release and dropped when no agent's profile on the computer has its capability installed or paused and no install job runs
-(`shared_steps.in_use`; its data folder and items stay). `capabilities.shared_services()` lists them; `Capability.shared` holds a
-capability's. The keeper's modules, none naming a service (`test_the_keeper_names_no_service`): `shared_compose.py`
-(its compose file in `keeper/shared/<name>/`, project `shared-<name>`, alias `<name>`, nothing published),
-`shared_steps.py` (the `shared` install step, `drop_shared`, the `shared-follow` loop), `shared_items.py` (the items,
-who made and who was granted each, the heir of a maker that leaves, and the members file `<name>/members.json`),
-`share_round.py` (a `share` request needs a yes from every owner group already in the item; `relations.py` keeps the
-file and calls it) and `shared_api.py` (`GET /agents/{id}/services/{name}`, `POST .../items`, `DELETE .../items/{item}`,
-`POST .../items/{item}/share`). Each agent has its own key per service (`secrets.json` `shared:`, the service gets only
-its hashes in `keys.json`), minted on install and revoked on removal. The agent image gains `household/` and
-`household_main.py` (a service that answers `/health` and `/whoami` per key) and `key_book.py` (`KeyBook`, moved out of
-the phone line's settings). Shared by the three entry points now: `quiet_logs.quiet_http_logs`; one separator choice for
-the daemon's paths, `compose_rules.separator` (used by `compose_engine` and `shared_compose`). `service_key_holders`
-skips an empty key and an id the keys file leaves out, as the file does. Nothing an owner sees changed, since no
-capability declares a shared service yet: `scripts/compose_equivalence.py` and `scripts/tool_equivalence.py`
-byte-equal against 1.30.15.
+Expenses stage 2 (design `docs/superpowers/specs/2026-12-07-expenses-design.md`, part 2): the household service's
+built-in ledger, in `app/household/`. A book is one file, `books/<book>.db` (budgets, yearly items, months, entries and
+their postings, history, request ids, vectors, the text index), in integer agorot (`typeof` checks on every money
+column). Modules: `base.py` (`Who`, `Refused` as a reason code and a status, the limits, `split`), `store.py` (the store
+interface: money moves only as postings; `STORES`), `builtin.py`, `schema.py`, `books.py` (the one write path: a lock per
+book, `BEGIN IMMEDIATE`, the request id checked first, answer kept in the same transaction), `settings.py` (start,
+budgets, yearly items), `entries.py` (refunds, installments, yearly plans, edit, remove), `months.py` (close with carry,
+offset or wipe, open in order, the pool, `seen` on a card), `filters.py`, `reads.py` (summary, query, events, history,
+the invariant), `search.py` (FTS5 trigram text, vectors by model name), `members.py` (the members file is the authority),
+`bodies.py`, `routes.py` and `backups.py`. Routes: `/books/{book}` (start, summary), `budgets`, `yearly`, `entries`,
+`close`, `open`, `moves`, `query`, `search`, `events`, `history`, `vectors`. Every write carries an `Idempotency-Key`,
+which is its agent's own (the same id from another agent is refused, `request_reused`). Bodies are capped (64 KiB,
+vectors 16 MiB); an unknown path is `no_such_route`, a wrong method `bad_method`. Each book is copied every night
+(`backups.py` with the new `sqlite_copy.py`, which `backup.py` now uses too): one copy per UTC day in
+`<DATA_DIR>/backups`, 14 kept; a day's copy that is not whole (a hard kill mid-copy) is made again at the next look.
+`keeper/api.py` reads the bearer through `key_book.bearer`. Nothing an owner sees changed, since no capability declares
+the service yet: `scripts/compose_equivalence.py` and `scripts/tool_equivalence.py` byte-equal against 1.30.16.
 
 Windows and macOS: not tested yet.
